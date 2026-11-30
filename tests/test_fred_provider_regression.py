@@ -258,3 +258,19 @@ class TestGetSeriesObservationsCacheFallbackRegression(unittest.TestCase):
         # Cache should now hold the fresh data
         _, cached = fred_provider._series_cache["CACHE_UPDATE_SERIES"]
         self.assertEqual(cached, fresh_data)
+
+
+class TestFredSeasonalAdjustment(unittest.TestCase):
+    @patch("stockstui.data_providers.fred_provider.get_series_observations", return_value=[])
+    @patch("stockstui.data_providers.fred_provider.get_series_info")
+    def test_seasonal_adjustment_metadata(self, mock_info, mock_observations):
+        for metadata, expected in (
+            ({"seasonal_adjustment_short": "SA"}, "SA"),
+            ({"seasonal_adjustment": "Seasonally Adjusted"}, "SA"),
+            ({"seasonal_adjustment": "Not Seasonally Adjusted"}, ""),
+            ({"seasonal_adjustment_short": "NSA"}, ""),
+            ({"seasonal_adjustment_short": 123}, ""),
+        ):
+            with self.subTest(metadata=metadata):
+                mock_info.return_value = metadata
+                self.assertEqual(get_series_summary("TEST", "fake_key")["seasonal_adj"], expected)
