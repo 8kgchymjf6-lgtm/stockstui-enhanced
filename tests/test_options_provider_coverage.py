@@ -337,5 +337,20 @@ class TestOptionsProvider(unittest.TestCase):
                 self.assertAlmostEqual(calc.call_args.kwargs["T"], 1 / (24 * 365))
 
 
+    def test_cache_capacity_and_superseded_requests(self):
+        cache = options_provider._options_cache
+        with patch.object(options_provider, "OPTIONS_CACHE_MAX_ENTRIES", 2), patch.object(options_provider, "OPTIONS_MAX_PENDING_KEYS", 2):
+            for key in ("A", "B", "C"):
+                _, token = options_provider._begin_request(cache, key, False)
+                options_provider._publish(cache, key, token, key)
+            self.assertEqual(list(cache), ["B", "C"])
+            _, old = options_provider._begin_request(cache, "D", False)
+            options_provider._begin_request(cache, "E", False)
+            options_provider._begin_request(cache, "F", False)
+            options_provider._publish(cache, "D", old, "obsolete")
+            self.assertNotIn("D", cache)
+            self.assertLessEqual(len(options_provider._cache_versions), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
