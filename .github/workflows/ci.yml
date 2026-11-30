@@ -43,14 +43,42 @@ jobs:
     - name: Test and enforce coverage
       run: ./run_tests.sh
 
+  validated-dependencies:
+    name: Validated Linux dependencies (Python 3.14)
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.14"
+
+    - name: Install validated dependencies
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install -r requirements/validated-linux-py314.txt
+        python -m pip install --no-build-isolation -c requirements/validated-linux-py314.txt -e '.[dev]'
+        python -m pip check
+
+    - name: Lint and type check
+      run: |
+        ruff check stockstui tests --select=E9,F63,F7,F82
+        mypy stockstui
+
+    - name: Test and enforce coverage
+      run: ./run_tests.sh
+
   required-tests:
     name: Python tests passed
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, validated-dependencies]
     if: ${{ always() }}
     permissions: {}
     steps:
-    - name: Verify the full Python matrix passed
+    - name: Verify the Python matrix and validated dependencies passed
       env:
         BUILD_RESULT: ${{ needs.build.result }}
-      run: test "$BUILD_RESULT" = success
+        VALIDATED_RESULT: ${{ needs.validated-dependencies.result }}
+      run: test "$BUILD_RESULT" = success && test "$VALIDATED_RESULT" = success
