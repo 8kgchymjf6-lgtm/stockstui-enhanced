@@ -274,3 +274,23 @@ class TestFredSeasonalAdjustment(unittest.TestCase):
             with self.subTest(metadata=metadata):
                 mock_info.return_value = metadata
                 self.assertEqual(get_series_summary("TEST", "fake_key")["seasonal_adj"], expected)
+
+
+class TestFredCalendarYearComparison(unittest.TestCase):
+    @patch("stockstui.data_providers.fred_provider.get_series_info", return_value={"frequency": "Monthly"})
+    @patch("stockstui.data_providers.fred_provider.get_series_observations")
+    def test_sparse_series_uses_calendar_year(self, mock_observations, mock_info):
+        for reference, expected in (("100", 20.0), ("0", None), (".", None)):
+            with self.subTest(reference=reference):
+                mock_observations.return_value = [
+                    {"date": "2025-06-01", "value": "120"},
+                    {"date": "2025-05-01", "value": "115"},
+                    {"date": "2024-06-01", "value": reference},
+                ]
+                summary = get_series_summary("TEST", "fake_key")
+                self.assertEqual(summary["yoy_pct"], expected)
+        mock_observations.return_value = [
+            {"date": "2025-06-01", "value": "120"},
+            {"date": "2024-01-01", "value": "100"},
+        ]
+        self.assertIsNone(get_series_summary("TEST", "fake_key")["yoy_pct"])
