@@ -294,3 +294,17 @@ class TestFredCalendarYearComparison(unittest.TestCase):
             {"date": "2024-01-01", "value": "100"},
         ]
         self.assertIsNone(get_series_summary("TEST", "fake_key")["yoy_pct"])
+
+
+class TestFredCacheCapacity(unittest.TestCase):
+    def test_cache_capacity(self):
+        fred_provider.clear_cache()
+        self.addCleanup(fred_provider.clear_cache)
+        with patch.object(fred_provider, "CACHE_MAX_ENTRIES", 2), patch.object(fred_provider.requests, "get") as request:
+            request.return_value.json.return_value = {"observations": [{"date": "2025-01-01", "value": "1"}], "seriess": [{"title": "Test"}]}
+            for key in ("A", "B", "C"):
+                self.assertIsNotNone(fred_provider.get_series_observations(key, "key", limit=1))
+                self.assertIsNotNone(fred_provider.get_series_info(key, "key"))
+            self.assertEqual(list(fred_provider._series_cache), ["B", "C"])
+            self.assertEqual(list(fred_provider._info_cache), ["B", "C"])
+            self.assertFalse(fred_provider._cache_versions)
