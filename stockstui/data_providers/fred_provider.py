@@ -397,7 +397,7 @@ def get_series_summary(series_id: str, api_key: str) -> Dict[str, Any]:
             or info.get("seasonal_adjustment")
             or ""
         )
-        if "seasonally adjusted" in sa_str.lower():
+        if isinstance(sa_str, str) and sa_str.strip().casefold() in {"sa", "seasonally adjusted"}:
             summary["seasonal_adj"] = "SA"
 
     # Now fetch observations with optimized limit
