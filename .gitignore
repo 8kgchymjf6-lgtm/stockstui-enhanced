@@ -1,5 +1,5 @@
 # Local
-__pycache__
+.DS_Store
 venv
 /.venv/
 run.sh
@@ -15,6 +15,7 @@ run.sh
 
 # Testing
 .coverage
+.pytest_cache/
 .hypothesis/
 mutants/
 .mypy_cache/
@@ -23,3 +24,8 @@ mutants/
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# Local environment overrides
+.env
+.env.*
+!.env.example
