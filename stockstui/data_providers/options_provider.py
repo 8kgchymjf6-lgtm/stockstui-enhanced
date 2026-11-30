@@ -19,6 +19,8 @@ from stockstui.utils import black_scholes
 _options_cache: dict[str, dict[str, Any]] = {}
 _expirations_cache: dict[str, dict[str, Any]] = {}
 OPTIONS_CACHE_TTL = 600  # 10 minutes in seconds
+OPTIONS_CACHE_MAX_ENTRIES = 128
+OPTIONS_MAX_PENDING_KEYS = 256
 
 
 _cache_lock = RLock()
@@ -32,7 +34,10 @@ def _begin_request(cache, key, use_cache):
         if use_cache and _is_cache_valid(entry):
             return deepcopy(entry["data"]), None
         token = object()
+        _cache_versions.pop((namespace, key), None)
         _cache_versions[namespace, key] = token
+        while len(_cache_versions) > OPTIONS_MAX_PENDING_KEYS:
+            _cache_versions.pop(next(iter(_cache_versions)))
         return None, token
 
 
@@ -40,7 +45,11 @@ def _publish(cache, key, token, data):
     namespace = "chain" if cache is _options_cache else "expirations"
     with _cache_lock:
         if _cache_versions.get((namespace, key)) is token:
+            _cache_versions.pop((namespace, key), None)
+            cache.pop(key, None)
             cache[key] = {"data": deepcopy(data), "timestamp": time.time()}
+            while len(cache) > OPTIONS_CACHE_MAX_ENTRIES:
+                cache.pop(next(iter(cache)))
 
 
 def normalize_options_data(data):
