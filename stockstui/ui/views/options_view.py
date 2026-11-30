@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from stockstui.main import StocksTUI
 
+import asyncio
 import math
 from datetime import datetime
 from textual.containers import Vertical, Horizontal, Container
@@ -43,6 +44,7 @@ class OptionsView(Vertical):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.expirations = []
+        self._options_render_lock = asyncio.Lock()
 
     def compose(self) -> ComposeResult:
         """Creates the layout for the options view."""
@@ -97,6 +99,11 @@ class OptionsView(Vertical):
             pass
 
     async def _render_options_data(self):
+        """Serialize updates from the app and view message pumps."""
+        async with self._options_render_lock:
+            await self._render_options_data_locked()
+
+    async def _render_options_data_locked(self):
         """
         Renders the options chain data (calls and puts tables) in the display container.
         Uses the `_last_options_data` from the app state.
