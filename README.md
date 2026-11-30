@@ -249,6 +249,12 @@ Set `STOCKSTUI_PYTHON=/path/to/python` to choose an environment explicitly.
 
 ---
 
+## Contributing and security
+
+See the [contribution guide](CONTRIBUTING.md) for development and test
+instructions and the [security policy](SECURITY.md) for private vulnerability
+reporting.
+
 ## ⚖️ License
 
 Licensed under the **GNU GPL v3.0 or later**.
