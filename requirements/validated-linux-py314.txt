@@ -49,7 +49,7 @@ textual-plotext==1.0.1
 toolz==1.2.0
 typing-inspection==0.4.2
 typing_extensions==4.16.0
-tzdata==2026.5
+tzdata==2026.6
 uc-micro-py==2.0.0
 urllib3==2.8.0
 websockets==17.2
