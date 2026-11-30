@@ -7,6 +7,7 @@ import time
 import yfinance as yf
 from typing import Any
 import datetime
+from zoneinfo import ZoneInfo
 from copy import deepcopy
 from threading import RLock
 import pandas as pd
@@ -142,7 +143,7 @@ def get_available_expirations(
 
 
 
-def _calculate_greeks_for_chain(chain_df, underlying_price, expiration_date, flag):
+def _calculate_greeks_for_chain(chain_df, underlying_price, expiration_date, flag, market_timezone="America/New_York"):
     """
     Helper to calculate Greeks for a DataFrame of options.
 
@@ -161,11 +162,10 @@ def _calculate_greeks_for_chain(chain_df, underlying_price, expiration_date, fla
     # Calculate time to expiration in years
     try:
         exp_dt = datetime.datetime.strptime(expiration_date, "%Y-%m-%d")
-        now = datetime.datetime.now()
-        # Add end of day time (16:00) to expiration for better precision
-        exp_dt = exp_dt.replace(hour=16, minute=0, second=0)
-
-        diff = exp_dt - now
+        # Approximate regular-session expiry in the exchange timezone, not the host timezone.
+        exp_dt = exp_dt.replace(hour=16, minute=0, second=0, tzinfo=ZoneInfo(market_timezone))
+        now = datetime.datetime.now(datetime.timezone.utc)
+        diff = exp_dt.astimezone(datetime.timezone.utc) - now
         days_to_exp = diff.total_seconds() / (24 * 3600)
         T = days_to_exp / 365.0
     except Exception:
@@ -244,11 +244,12 @@ def get_options_chain(
         puts_df = options_chain.puts
 
         if calc_date and underlying_price:
+            market_timezone = underlying.get("exchangeTimezoneName") or "America/New_York"
             calls_df = _calculate_greeks_for_chain(
-                calls_df, underlying_price, calc_date, "c"
+                calls_df, underlying_price, calc_date, "c", market_timezone
             )
             puts_df = _calculate_greeks_for_chain(
-                puts_df, underlying_price, calc_date, "p"
+                puts_df, underlying_price, calc_date, "p", market_timezone
             )
 
         result = normalize_options_data({
