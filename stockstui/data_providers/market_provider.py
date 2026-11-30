@@ -62,6 +62,8 @@ def _price_entry(ticker):
 
 # Duration for which cached news is considered fresh.
 NEWS_CACHE_DURATION_SECONDS = 300  # 5 minutes
+NEWS_CACHE_MAX_ENTRIES = 128
+NEWS_MAX_REQUEST_KEYS = 256
 
 # Quote types that should bypass regular market hours checks (e.g., they update 24/7).
 EXEMPT_QUOTE_TYPES = {"FUTURE", "CRYPTOCURRENCY", "CURRENCY"}
@@ -714,7 +716,10 @@ def get_news_data(ticker: str, force_refresh: bool = False) -> list[dict] | None
             return cached_data
     with _cache_lock:
         token = object()
+        _news_versions.pop(normalized_ticker, None)
         _news_versions[normalized_ticker] = token
+        while len(_news_versions) > NEWS_MAX_REQUEST_KEYS:
+            _news_versions.pop(next(iter(_news_versions)))
     try:
         if not get_ticker_info(ticker):
             return None
@@ -753,7 +758,11 @@ def get_news_data(ticker: str, force_refresh: bool = False) -> list[dict] | None
             ))
         with _cache_lock:
             if _news_versions.get(normalized_ticker) is token:
+                _news_versions.pop(normalized_ticker, None)
+                _news_cache.pop(normalized_ticker, None)
                 _news_cache[normalized_ticker] = (datetime.now(timezone.utc), deepcopy(processed_news))
+                while len(_news_cache) > NEWS_CACHE_MAX_ENTRIES:
+                    _news_cache.pop(next(iter(_news_cache)))
         return processed_news
     except Exception:
         logging.error("News retrieval failed for %s", normalized_ticker)
