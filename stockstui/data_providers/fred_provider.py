@@ -506,6 +506,13 @@ def get_series_summary(series_id: str, api_key: str) -> Dict[str, Any]:
             long_months=24,
             z_lookback_years=10,
         )
+        # Use the same calendar-year reference for both absolute and percentage changes.
+        # Observation counts are not reliable when a series has gaps or irregular dates.
+        enhanced["yoy_pct"] = None
+        if obs_1y and summary["current"] != "N/A" and obs_1y["value"] != ".":
+            reference = float(obs_1y["value"])
+            if reference != 0:
+                enhanced["yoy_pct"] = (summary["current"] - reference) / abs(reference) * 100
         summary.update(enhanced)
 
         for key, value in summary.items():
