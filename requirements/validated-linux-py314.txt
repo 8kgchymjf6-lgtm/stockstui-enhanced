@@ -43,7 +43,7 @@ ruff==0.16.1
 setuptools==84.0.0
 six==1.17.0
 sortedcontainers==2.4.0
-soupsieve==3.0.3
+soupsieve==4.0
 textual==5.3.0
 textual-plotext==1.0.1
 toolz==1.2.0
