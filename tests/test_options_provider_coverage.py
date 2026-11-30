@@ -327,5 +327,15 @@ class TestOptionsProvider(unittest.TestCase):
         log_error.assert_called_once()
 
 
+    def test_expiry_uses_exchange_timezone(self):
+        frame = pd.DataFrame({"strike": [100.0], "impliedVolatility": [0.2]})
+        real_datetime = datetime.datetime
+        for date, hour in (("2027-01-15", 20), ("2027-07-16", 19)):
+            with self.subTest(date=date), patch.object(options_provider.datetime, "datetime", wraps=real_datetime) as clock, patch.object(options_provider.black_scholes, "calculate_greeks", return_value={"delta": 0.5}) as calc:
+                clock.now.return_value = real_datetime.fromisoformat(date).replace(hour=hour, tzinfo=datetime.timezone.utc)
+                options_provider._calculate_greeks_for_chain(frame, 100.0, date, "c")
+                self.assertAlmostEqual(calc.call_args.kwargs["T"], 1 / (24 * 365))
+
+
 if __name__ == "__main__":
     unittest.main()
