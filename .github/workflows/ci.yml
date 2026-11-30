@@ -37,3 +37,15 @@ jobs:
 
     - name: Test and enforce coverage
       run: ./run_tests.sh
+
+  required-tests:
+    name: Python tests passed
+    runs-on: ubuntu-latest
+    needs: build
+    if: ${{ always() }}
+    permissions: {}
+    steps:
+    - name: Verify the full Python matrix passed
+      env:
+        BUILD_RESULT: ${{ needs.build.result }}
+      run: test "$BUILD_RESULT" = success
