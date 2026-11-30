@@ -18,7 +18,7 @@ For the recorded Linux/Python 3.14 environment, the constraints file can be used
 with an already activated development environment:
 
 ```bash
-python -m pip install -c requirements/validated-linux-py314.txt -e '.[dev]'
+python -m pip install -c requirements/requirements.txt -e '.[dev]'
 ```
 
 These constraints record the validated environment, not a portable lockfile for

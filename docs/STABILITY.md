@@ -79,7 +79,7 @@ All 14 original audit areas (A1–A9, B1–B3, C1–C2) have fixes and regressio
   application's small wrapper keeps its prior interface and compact display.
   Larger architectural changes should be incremental and covered by tests.
 - A validated Linux/Python 3.14 constraint snapshot is recorded under
-  `requirements/validated-linux-py314.txt`; it supplements the portable project
+  `requirements/requirements.txt`; it supplements the portable project
   dependency ranges. It is not a cross-platform lock file.
 
 The former mutation-testing CI command swallowed failures with `|| true`; that
@@ -240,7 +240,7 @@ checks passed. The tested runtime versions were preserved during installation.
 ```
 
 For the validated Linux/Python 3.14 versions, install the checkout with
-`python -m pip install -c requirements/validated-linux-py314.txt -e '.[dev]'`.
+`python -m pip install -c requirements/requirements.txt -e '.[dev]'`.
 Select an explicit test interpreter with `STOCKSTUI_PYTHON` when necessary.
 Test failure exits before the coverage report; low coverage exits nonzero.
 Only both successful checks print the final success message. The explicit
