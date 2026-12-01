@@ -25,8 +25,8 @@ class TestLogHandler(unittest.TestCase):
 
         # Test different log levels
         logger.info("Informational message.")
-        mock_app.call_from_thread.assert_called_with(
-            mock_app.notify,
+        mock_app.post_message.call_args.args[0].callback()
+        mock_app.notify.assert_called_with(
             "Informational message.",
             title="Info",
             severity="information",
@@ -34,8 +34,8 @@ class TestLogHandler(unittest.TestCase):
         )
 
         logger.warning("A warning message.")
-        mock_app.call_from_thread.assert_called_with(
-            mock_app.notify,
+        mock_app.post_message.call_args.args[0].callback()
+        mock_app.notify.assert_called_with(
             "A warning message.",
             title="Warning",
             severity="warning",
@@ -43,8 +43,8 @@ class TestLogHandler(unittest.TestCase):
         )
 
         logger.error("An error message.")
-        mock_app.call_from_thread.assert_called_with(
-            mock_app.notify,
+        mock_app.post_message.call_args.args[0].callback()
+        mock_app.notify.assert_called_with(
             "An error message.",
             title="Error",
             severity="error",
@@ -70,18 +70,18 @@ class TestLogHandler(unittest.TestCase):
 
         # This should not call notify
         logger.info("Should be suppressed.")
-        mock_app.call_from_thread.assert_not_called()
+        mock_app.post_message.assert_not_called()
 
         logger.removeHandler(handler)
 
 
-    def test_runtime_error_from_call_from_thread_is_ignored(self):
+    def test_runtime_error_from_post_message_is_ignored(self):
         """RuntimeError during shutdown should be handled without propagating."""
         mock_app = MagicMock()
         mock_app.notify = MagicMock()
         mock_app.config = MagicMock()
         mock_app.config.get_setting.return_value = False
-        mock_app.call_from_thread.side_effect = RuntimeError("app stopped")
+        mock_app.post_message.side_effect = RuntimeError("app stopped")
 
         handler = TextualHandler(app=mock_app)
         handler.setFormatter(logging.Formatter("%(message)s"))
@@ -98,7 +98,7 @@ class TestLogHandler(unittest.TestCase):
 
         handler.emit(record)
 
-        mock_app.call_from_thread.assert_called_once()
+        mock_app.post_message.assert_called_once()
 
     def test_unexpected_emit_error_calls_handle_error(self):
         """Unexpected formatting errors should be delegated to handleError."""
@@ -123,4 +123,4 @@ class TestLogHandler(unittest.TestCase):
         handler.emit(record)
 
         handler.handleError.assert_called_once_with(record)
-        mock_app.call_from_thread.assert_not_called()
+        mock_app.post_message.assert_not_called()

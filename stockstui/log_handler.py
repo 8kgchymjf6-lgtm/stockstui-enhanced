@@ -2,6 +2,7 @@ import logging
 import threading
 from typing import Any
 from textual.app import App
+from textual.events import Callback
 
 
 class TextualHandler(logging.Handler):
@@ -48,7 +49,7 @@ class TextualHandler(logging.Handler):
                 if threading.get_ident() == app._thread_id:
                     app.notify(message, **options)
                 else:
-                    self.app.call_from_thread(self.app.notify, message, **options)
+                    self.app.post_message(Callback(lambda: app.notify(message, **options)))
             except RuntimeError:
                 # This can happen if a worker thread tries to log a message
                 # after the app has already shut down. It's safe to ignore.
