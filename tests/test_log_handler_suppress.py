@@ -24,11 +24,11 @@ class TestTextualHandlerSuppression(unittest.TestCase):
         # Default behavior (False or missing setting) -> should notify
         self.app.config.get_setting.return_value = False
         self.handler.emit(self.record)
-        # Note: emit calls app.call_from_thread(self.app.notify, ...)
-        self.app.call_from_thread.assert_called()
+        # Note: emit calls app.post_message(Callback(...))
+        self.app.post_message.assert_called()
 
     def test_logs_suppressed_when_enabled(self):
         # Setting True -> should NOT notify
         self.app.config.get_setting.return_value = True
         self.handler.emit(self.record)
-        self.app.call_from_thread.assert_not_called()
+        self.app.post_message.assert_not_called()
