@@ -39,7 +39,8 @@ dependencies = [
     "plotext~=5.3.2",
     "textual-plotext~=1.0.1",
     "pandas~=2.3.0",
-    "numpy",
+    # pandas 2.3 and its calendar integrations use timedelta behavior deprecated in NumPy 2.5.
+    "numpy<2.5",
     "rich",
     "platformdirs",
     "requests",
