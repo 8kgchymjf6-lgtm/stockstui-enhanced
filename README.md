@@ -15,22 +15,16 @@
 > - Credits
 > - Enhanced changelog
 
-## Version 1.0.4
+## Version 1.0.5
 
-[Release notes](docs/CHANGELOG-ENHANCED.md#v104-enhanced) ·
-[Validation and recovery](docs/STABILITY.md) ·
-[Download v1.0.4](https://github.com/8kgchymjf6-lgtm/stockstui-enhanced/releases/tag/v1.0.4-enhanced)
+[Release notes](docs/CHANGELOG-ENHANCED.md#v105-enhanced) ·
+[Testing](docs/TESTING.md) ·
+[Download v1.0.5](https://github.com/8kgchymjf6-lgtm/stockstui-enhanced/releases/tag/v1.0.5-enhanced)
 
-This release strengthens quote/cache integrity, watchlist and configuration
-persistence, asynchronous refresh recovery, and handling of partial provider data.
-It also fixes keyboard, FRED, options and chart edge cases while retaining the
-compact `Last Refresh` status line.
-
-Local Linux/Python 3.14 validation: **922 tests passed, 2 optional live checks
-skipped; 92.31% combined statement/branch coverage**. Test coverage is not a
-percentage guarantee of reliability. The [release CI](https://github.com/8kgchymjf6-lgtm/stockstui-enhanced/actions/runs/39138313029)
-also passed on Python 3.10–3.14. See [release validation](docs/VALIDATION.md)
-and the [documentation index](docs/README-ENHANCED.md#documentation).
+This release improves UK quote currency handling, FRED observation periods and
+annualized units, market cache integrity, and installation on macOS and Linux.
+It also fixes overlapping options view refreshes and keeps NumPy compatible
+with the supported pandas and market-calendar versions.
 
 ---
 
@@ -123,24 +117,24 @@ not found.
 ### 2. Install stocksTUI:
 
 ```bash
-pipx install "git+https://github.com/8kgchymjf6-lgtm/stockstui-enhanced.git@v1.0.4-enhanced"
+pipx install "git+https://github.com/8kgchymjf6-lgtm/stockstui-enhanced.git@v1.0.5-enhanced"
 ```
 
-The package version and `stockstui --version` are `1.0.4`. This installs the
+The package version and `stockstui --version` are `1.0.5`. This installs the
 enhanced fork explicitly from its release tag.
 
-To install without Git, download `stockstui-1.0.4-py3-none-any.whl` from the
-[release assets](https://github.com/8kgchymjf6-lgtm/stockstui-enhanced/releases/tag/v1.0.4-enhanced),
+To install without Git, download `stockstui-1.0.5-py3-none-any.whl` from the
+[release assets](https://github.com/8kgchymjf6-lgtm/stockstui-enhanced/releases/tag/v1.0.5-enhanced),
 then run this from the directory containing the downloaded file:
 
 ```bash
-pipx install ./stockstui-1.0.4-py3-none-any.whl
+pipx install ./stockstui-1.0.5-py3-none-any.whl
 ```
 
 To replace an existing stocksTUI installation with this release:
 
 ```bash
-pipx install --force "git+https://github.com/8kgchymjf6-lgtm/stockstui-enhanced.git@v1.0.4-enhanced"
+pipx install --force "git+https://github.com/8kgchymjf6-lgtm/stockstui-enhanced.git@v1.0.5-enhanced"
 ```
 
 Personal configuration is stored outside the package. Keep a backup and restart

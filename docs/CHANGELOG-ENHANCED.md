@@ -8,6 +8,24 @@ The original upstream project history remains available in the repository's
 
 ---
 
+# v1.0.5-enhanced
+
+Base release: stocksTUI v0.1.0-b14. Previous enhanced release: v1.0.4-enhanced.
+Package version: 1.0.5.
+
+- Preserve the distinction between British pounds and pence, including padded
+  provider currency values.
+- Use FRED series units and frequency when reporting growth and rolling periods,
+  including annualized levels and gaps in calendar observations.
+- Read market cache entries selectively while preserving snapshot writes,
+  transaction boundaries, and stale-data recovery.
+- Serialize options view refreshes, keep logging off the UI update path, and
+  improve the installer on macOS and Linux.
+- Test the supported Python versions, audit the validated Linux dependencies,
+  and constrain NumPy for compatibility with pandas 2.3 and market calendars.
+
+---
+
 # v1.0.4-enhanced
 
 Release date:
