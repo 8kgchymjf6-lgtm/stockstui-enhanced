@@ -69,7 +69,7 @@ if [[ "$link_command" == true ]]; then
   trap 'rm -rf -- "$link_tmp"' EXIT
   ln -s -- "$local_executable" "$link_tmp/stockstui"
   check_launcher
-  mv -Tf -- "$link_tmp/stockstui" "$launcher"
+  "$venv_python" -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$link_tmp/stockstui" "$launcher"
   echo "Command: $launcher"
 fi
 echo "Installed: $local_executable"

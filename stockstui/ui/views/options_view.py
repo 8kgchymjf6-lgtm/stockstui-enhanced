@@ -163,7 +163,8 @@ class OptionsView(Vertical):
                 underlying_price = 0
 
             # Rendering must not block the UI on a second metadata request.
-            info = market_provider.get_info_cache_state().get(self.app.options_ticker, {})
+            ticker = self.app.options_ticker
+            info = market_provider.get_info_cache_state([ticker]).get(ticker, {}) if ticker else {}
             currency_code = underlying_data.get("currency") or info.get("currency") or "USD"
             sym = get_currency_symbol(currency_code)
 

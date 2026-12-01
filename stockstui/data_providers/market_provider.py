@@ -142,14 +142,25 @@ def populate_info_cache(initial_data: dict):
     logging.info(f"In-memory info cache populated with {len(initial_data)} items.")
 
 
+def _copy_cache_entries(cache, tickers):
+    return deepcopy({ticker: cache[ticker] for ticker in tickers if ticker in cache})
+
+
 def get_price_cache_state() -> dict:
     with _cache_lock:
         return deepcopy(_price_cache)
 
 
-def get_info_cache_state() -> dict:
+def get_info_cache_state(tickers: list[str] | None = None) -> dict:
     with _cache_lock:
-        return deepcopy(_info_cache)
+        if tickers is None:
+            return deepcopy(_info_cache)
+        return _copy_cache_entries(_info_cache, tickers)
+
+
+def _market_cache_snapshot(tickers: list[str]) -> tuple[dict, dict]:
+    with _cache_lock:
+        return _copy_cache_entries(_price_cache, tickers), _copy_cache_entries(_info_cache, tickers)
 
 
 def get_market_price_data(
@@ -166,8 +177,7 @@ def get_market_price_data(
         return []
 
     tokens = _begin_price_requests(valid_tickers)
-    price_cache = get_price_cache_state()
-    info_cache = get_info_cache_state()
+    price_cache, info_cache = _market_cache_snapshot(valid_tickers)
     now = datetime.now(timezone.utc)
 
     # 1. Determine which tickers need a full metadata (slow) fetch.
@@ -185,8 +195,7 @@ def get_market_price_data(
     # 2. Perform slow fetch. This populates info_cache, which is needed for the next step.
     if slow_data_to_fetch:
         _fetch_and_cache_slow_data(slow_data_to_fetch, request_tokens=tokens)
-        price_cache = get_price_cache_state()
-        info_cache = get_info_cache_state()
+        price_cache, info_cache = _market_cache_snapshot(valid_tickers)
 
     # 3. Determine which tickers need a live intraday or pre/post (fast) fetch.
     # PERF: Batch market-status lookups by exchange.
@@ -269,7 +278,7 @@ def get_market_price_data(
                 _price_cache[ticker]["data"]["_fetch_failed"] = True
                 _price_cache[ticker]["fetch_failed"] = True
                 _price_versions[ticker] = tokens[ticker]
-    snapshot = get_price_cache_state()
+        snapshot = _copy_cache_entries(_price_cache, valid_tickers)
     final_data = []
     for ticker in valid_tickers:
         entry = snapshot.get(ticker)
