@@ -1,6 +1,6 @@
 # Maintenance — stocksTUI Enhanced
 
-Updated: 2026-10-18. Current release: **v1.0.4-enhanced**, package **1.0.4**.
+Updated: 2026-12-01. Current release: **v1.0.5-enhanced**, package **1.0.5**.
 
 ## Repository and branches
 
@@ -47,7 +47,7 @@ For normal release installation, use the tagged command in the
 a tested wheel can be installed without changing dependency versions:
 
 ```bash
-pipx runpip stockstui install --no-deps /absolute/path/to/stockstui-1.0.4-py3-none-any.whl
+pipx runpip stockstui install --no-deps /absolute/path/to/stockstui-1.0.5-py3-none-any.whl
 stockstui --version
 ```
 
@@ -89,7 +89,7 @@ Rollback should use the retained compatible wheel and data backup.
 
 1. Choose the next version and update `pyproject.toml`, README, enhanced changelog,
    documentation and release highlights together. Keep package versions and tags
-   consistent: package `1.0.4` corresponds to tag `v1.0.4-enhanced`.
+   consistent: package `1.0.5` corresponds to tag `v1.0.5-enhanced`.
 2. Test the final source and record successful CI for the exact release commit.
 3. Build and verify the wheel, its packaged resources, dependencies and checksum.
    Keep the previous working artifact and configuration backups.
