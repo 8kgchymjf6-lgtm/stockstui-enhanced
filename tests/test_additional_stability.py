@@ -117,11 +117,12 @@ class TestLogDispatch(unittest.IsolatedAsyncioTestCase):
 
     async def test_worker_thread_warnings_are_displayed(self):
         app=App();app.config=SimpleNamespace(get_setting=lambda *args:False)
-        async with app.run_test():
+        async with app.run_test() as pilot:
             handler=TextualHandler(app)
             with patch.object(app,'notify') as notify:
-                await asyncio.to_thread(handler.emit,logging.makeLogRecord(dict(msg='Worker',levelno=logging.WARNING,levelname='WARNING')))
-                notify.assert_called_once()
+                await asyncio.wait_for(asyncio.to_thread(handler.emit,logging.makeLogRecord(dict(msg='Worker',levelno=logging.WARNING,levelname='WARNING'))),timeout=5)
+                await pilot.pause()
+                notify.assert_called_once_with('Worker',title='Warning',severity='warning',timeout=8)
 
 
 class TestChartBoundaries(unittest.TestCase):
