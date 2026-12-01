@@ -293,10 +293,11 @@ class TestFormatter(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(formatter.format_market_cap(-2_000_000), "-2.00M")
 
     def test_get_currency_symbol_fallbacks(self):
-        """Currency symbols should be case-insensitive and safely default."""
+        """Known symbols are case-insensitive; preserve nonempty unknown currency labels."""
         self.assertEqual(formatter.get_currency_symbol("eur"), "€")
         self.assertEqual(formatter.get_currency_symbol(None), "$")
-        self.assertEqual(formatter.get_currency_symbol("UNKNOWN"), "$")
+        self.assertEqual(formatter.get_currency_symbol("UNKNOWN"), "UNKNOWN ")
+        self.assertEqual(formatter.get_currency_symbol(" sek "), "SEK ")
 
     def test_format_price_data_volume_ranges_and_missing_values(self):
         """Volumes should be formatted across all supported magnitude ranges."""
