@@ -1,3 +1,5 @@
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch, MagicMock
 import datetime
@@ -724,6 +726,33 @@ class TestMarketProviderCoverage(unittest.TestCase):
 
                 self.assertEqual(status["status"], expected)
                 self.assertFalse(status["is_open"])
+
+    def test_real_nyse_calendar_under_strict_numpy_warning(self):
+        # A fresh process also checks calendar libraries' import-time code.
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-W",
+                "error:The 'generic' unit for NumPy timedelta is deprecated:DeprecationWarning",
+                "-c",
+                """
+from unittest.mock import patch
+import pandas as pd
+from stockstui.data_providers.market_provider import get_market_status
+
+# The US session after Thanksgiving closes early at 13:00 New York time.
+now = pd.Timestamp("2026-11-27 17:30:00", tz="UTC")
+with patch.object(pd.Timestamp, "now", return_value=now):
+    status = get_market_status("NYSE")
+assert status["status"] == "open" and status["is_open"], status
+assert status["next_close"] == pd.Timestamp("2026-11-27 18:00:00", tz="UTC"), status
+""",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_market_status_handles_schedule_exception(self):
         """Calendar failures should return the safe unknown/open fallback."""
