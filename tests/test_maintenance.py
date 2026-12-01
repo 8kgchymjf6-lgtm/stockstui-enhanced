@@ -18,6 +18,8 @@ from rich.text import Text
 
 ROOT = Path(__file__).resolve().parents[1]
 FAKE_PYTHON = """import json,os,pathlib,sys
+if sys.argv[1:2] == ['-c']:
+ os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
 p=pathlib.Path(os.environ['CALL_LOG'])
 rows=json.loads(p.read_text()) if p.exists() else []
 rows.append(dict(args=sys.argv[1:],cwd=os.getcwd(),config=os.environ.get('XDG_CONFIG_HOME')))
@@ -89,7 +91,7 @@ class TestMaintenanceScripts(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stdout)
         self.assertNotIn("All requested test checks passed", result.stdout)
         self.assertEqual(self.calls()[-1]["args"], ["-m", "coverage", "report"])
-        self.assertTrue(all(c["cwd"] == str(self.project) for c in self.calls()))
+        self.assertTrue(all(Path(c["cwd"]).samefile(self.project) for c in self.calls()))
         self.assertTrue(all(not Path(c["config"]).exists() for c in self.calls()))
 
     def test_test_failure_is_preserved_and_skips_report(self):
@@ -153,6 +155,15 @@ class TestMaintenanceScripts(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(self.launcher.read_text(), "my own command")
         self.assertEqual(self.calls(), [])
+
+    def test_explicit_replacement_does_not_follow_directory_symlink(self):
+        destination = self.root / "some directory"
+        destination.mkdir()
+        self.launcher.symlink_to(destination)
+        result = self.install("--replace-launcher")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.launcher.readlink(), self.executable)
+        self.assertEqual(list(destination.iterdir()), [])
 
     def test_failed_install_does_not_change_existing_launcher(self):
         self.launcher.symlink_to("/old/pipx/stockstui")

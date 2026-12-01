@@ -33,6 +33,26 @@ class TestPriceIntegrity(unittest.TestCase):
     def test_late_fast_failure_cannot_mark_newer_price_as_failed(self):
         self.fast_race({})
 
+    def test_selected_market_snapshots_skip_unrelated_entries(self):
+        class Unrelated:
+            def __deepcopy__(self, memo):
+                raise AssertionError("Unrelated market cache entry was copied")
+
+        self.seed()
+        market._price_cache["OTHER"] = {"data": Unrelated()}
+        market._info_cache["OTHER"] = {"metadata": Unrelated()}
+        market._info_cache["TEST"]["nested"] = {"value": 1}
+        with patch.object(market, "_fetch_fast_data", return_value={"TEST": {"price": 20}}):
+            rows = market.get_market_price_data(["test"])
+        self.assertEqual([(row["symbol"], row["price"]) for row in rows], [("TEST", 20)])
+
+        rows[0]["price"] = 0
+        info = market.get_info_cache_state(["TEST", "MISSING"])
+        self.assertEqual(list(info), ["TEST"])
+        info["TEST"]["nested"]["value"] = 2
+        self.assertEqual(market._price_cache["TEST"]["data"]["price"], 20)
+        self.assertEqual(market._info_cache["TEST"]["nested"]["value"], 1)
+
     def test_pending_newer_refresh_does_not_starve_completed_prices(self):
         self.seed();entered=[threading.Event(),threading.Event()];release=[threading.Event(),threading.Event()];calls=[]
         def fetch(*args,**kwargs):

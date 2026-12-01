@@ -175,8 +175,10 @@ class TestFredProviderCoverage(unittest.TestCase):
         cases = {
             "Quarterly": ("Q", 44),
             "Annual": ("A", 15),
-            "Daily": ("D", 2860),
-            "Weekly": ("W", 572),
+            "Daily": ("D", 4026),
+            "Weekly, Ending Friday": ("W", 583),
+            "Biweekly, Ending Wednesday": ("BW", 297),
+            "Semiannual": ("SA", 22),
             "Monthly": ("M", 132),
         }
 

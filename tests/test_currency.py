@@ -22,4 +22,7 @@ class TestCurrencyFormatting(unittest.TestCase):
         self.assertEqual(get_currency_symbol("NOK"), "NOK ")
         self.assertEqual(get_currency_symbol("GBp"), "GBp")
         self.assertEqual(get_currency_symbol("GBX"), "GBp")
+        self.assertEqual(get_currency_symbol(" GBp\t"), "GBp")
+        self.assertEqual(get_currency_symbol(" gbx "), "GBp")
+        self.assertEqual(get_currency_symbol(" GBP "), "£")
         self.assertEqual(get_currency_symbol("GBP"), "£")

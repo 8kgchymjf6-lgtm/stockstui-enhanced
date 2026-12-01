@@ -38,6 +38,13 @@ edition cover providers, configuration, persistence, views, workers and tests.
 - `stockstui/data_providers/` retrieves prices, history, news, option chains and
   FRED observations and manages portfolio changes. Quote publication and
   persistent cache snapshots are synchronized to prevent stale writes.
+  Active ticker lookups copy only the requested entries. Shutdown saves the
+  full cache through independent snapshots.
+- FRED summaries use the provider's stated frequency when available. Rolling
+  averages and historical statistics use calendar dates relative to the latest
+  observation. The year comparisons use the same reference for absolute and
+  percentage changes, with a tighter date tolerance for higher frequencies.
+  Seasonally adjusted annual rates retain the SAAR label in summary metadata.
 - `stockstui/data_validation.py` normalizes provider/cache numbers and historical
   frames without modifying the input. Missing or invalid values stay unavailable.
 

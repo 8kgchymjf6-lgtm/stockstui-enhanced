@@ -1,11 +1,12 @@
 import requests
 import math
+from bisect import bisect_left, bisect_right
 from copy import deepcopy
 from threading import RLock
 import logging
 import numpy as np
 from datetime import datetime, timezone
-from calendar import monthrange
+from dateutil.relativedelta import relativedelta
 from typing import Optional, Dict, List, Any
 
 BASE_URL = "https://api.stlouisfed.org/fred"
@@ -36,9 +37,26 @@ def _bounded_store(cache, key, value, capacity):
     while len(cache) > capacity:
         cache.pop(next(iter(cache)))
 
-# ASSUMPTION: 3000 observations covers 10+ years of daily data (~2520 trading days)
-# and plenty for weekly (520), monthly (120), or quarterly (40).
+# Default for consumers that do not need a full ten-calendar-year window.
 OBSERVATION_LIMIT = 3000
+FREQUENCY_LIMITS = {"D": 366 * 11, "W": 53 * 11, "BW": 27 * 11,
+                    "M": 12 * 11, "Q": 4 * 11, "SA": 2 * 11, "A": 15}
+REFERENCE_TOLERANCE_DAYS = {"D": 7, "W": 6, "BW": 10, "M": 15}
+
+
+def _metadata_frequency(info: dict) -> str | None:
+    code = str(info.get("frequency_short") or "").strip().upper()
+    if code in FREQUENCY_LIMITS:
+        return code
+    frequency = str(info.get("frequency") or "").strip().lower().replace("-", "")
+    for label, code in (
+        ("daily", "D"), ("weekly", "W"), ("biweekly", "BW"),
+        ("monthly", "M"), ("quarterly", "Q"), ("semiannual", "SA"),
+        ("annual", "A"),
+    ):
+        if frequency.startswith(label):
+            return code
+    return None
 
 
 def _observations(value):
@@ -111,7 +129,7 @@ def detect_frequency(observations: List[Dict[str, Any]]) -> str:
     Infer frequency from observation dates.
 
     Returns:
-        'M' for monthly, 'Q' for quarterly, 'D' for daily, 'A' for annual
+        D, W, BW, M, Q, SA (semiannual), or A
     """
     if len(observations) < 2:
         return "M"  # Default to monthly
@@ -138,13 +156,17 @@ def detect_frequency(observations: List[Dict[str, Any]]) -> str:
         # Classify based on average difference
         if avg_diff < 2:  # Less than 2 days - daily
             return "D"
-        elif avg_diff < 15:  # Less than 15 days - weekly
+        elif avg_diff < 11:
             return "W"
+        elif avg_diff < 22:
+            return "BW"
         elif avg_diff < 45:  # Less than 45 days - monthly
             return "M"
         elif avg_diff < 135:  # Less than 135 days - quarterly
             return "Q"
-        else:  # More than 135 days - annual
+        elif avg_diff < 270:
+            return "SA"
+        else:
             return "A"
     except Exception:
         # Default to monthly for ambiguous cases
@@ -157,16 +179,19 @@ def compute_enhanced_metrics(
     short_months: int = 12,
     long_months: int = 24,
     z_lookback_years: int = 10,
+    *,
+    dates_asc: list[datetime] | None = None,
 ) -> Dict[str, Any]:
     """
     Compute advanced metrics from observation data.
 
     Args:
         observations: List of observations in descending order (newest first)
-        frequency: 'M' for monthly, 'Q' for quarterly
+        frequency: Frequency code used for inputs without observation dates
         short_months: Lookback for short rolling window (default 12)
         long_months: Lookback for long rolling window (default 24)
         z_lookback_years: Years of data for z-score calculation (default 10)
+        dates_asc: Corresponding observation dates in ascending order, for calendar windows
 
     Returns:
         Dict with: yoy_pct, roll_12, roll_24, z_10y, hist_min_10y, hist_max_10y, pct_of_range
@@ -218,6 +243,14 @@ def compute_enhanced_metrics(
         short_periods = 52  # 1 year
         long_periods = 104  # 2 years
         z_periods = z_lookback_years * 52
+    elif frequency == "BW":
+        short_periods = 26
+        long_periods = 52
+        z_periods = z_lookback_years * 26
+    elif frequency == "SA":
+        short_periods = 2
+        long_periods = 4
+        z_periods = z_lookback_years * 2
     elif frequency == "D":
         # Daily data (approx 260 trading days)
         short_periods = 260  # 1 year
@@ -229,24 +262,35 @@ def compute_enhanced_metrics(
         z_periods = z_lookback_years * 12
 
     # YoY percent change: (current - value_1y_ago) / value_1y_ago * 100
-    if len(values_arr) > short_periods:
+    if not dates_asc and len(values_arr) > short_periods:
         yoy_val = values_arr[short_periods]
         if not np.isnan(yoy_val) and yoy_val != 0:
             metrics["yoy_pct"] = ((current - yoy_val) / abs(yoy_val)) * 100
 
-    # Rolling 12 (short) average
-    if len(values_arr) >= short_periods:
-        valid_values = values_arr[:short_periods][~np.isnan(values_arr[:short_periods])]
-        if len(valid_values) > 0:
-            metrics["roll_12"] = float(np.mean(valid_values))
+    if dates_asc:
+        latest = dates_asc[-1]
+        short_cutoff = latest - relativedelta(months=short_months)
+        long_cutoff = latest - relativedelta(months=long_months)
+        short_periods = len(dates_asc) - bisect_right(dates_asc, short_cutoff)
+        long_periods = len(dates_asc) - bisect_right(dates_asc, long_cutoff)
+        z_cutoff = latest - relativedelta(years=z_lookback_years)
+        z_periods = len(dates_asc) - bisect_right(dates_asc, z_cutoff)
+        has_short_history = dates_asc[0] <= short_cutoff
+        has_long_history = dates_asc[0] <= long_cutoff
+    else:
+        has_short_history = len(values_arr) >= short_periods
+        has_long_history = len(values_arr) >= long_periods
 
-    # Rolling 24 (long) average
-    if len(values_arr) >= long_periods:
-        valid_values = values_arr[:long_periods][~np.isnan(values_arr[:long_periods])]
-        if len(valid_values) > 0:
-            metrics["roll_24"] = float(np.mean(valid_values))
+    for key, count, has_history in (
+        ("roll_12", short_periods, has_short_history),
+        ("roll_24", long_periods, has_long_history),
+    ):
+        if has_history:
+            window = values_arr[:count]
+            valid_values = window[~np.isnan(window)]
+            if len(valid_values):
+                metrics[key] = float(np.mean(valid_values))
 
-    # Z-score using 10-year lookback mean and std
     lookback_end = min(len(values_arr), z_periods)
     if lookback_end >= 4:  # Need at least 4 observations for meaningful stats
         lookback_values = values_arr[:lookback_end]
@@ -376,41 +420,28 @@ def get_series_summary(series_id: str, api_key: str) -> Dict[str, Any]:
 
     info = get_series_info(series_id, api_key)
 
-    # Calculate tailored limit based on frequency to optimize data fetching
-    # We want ~10 years of data plus a small buffer (11 years)
-    tailored_limit = 132  # Default fallback (Monthly)
+    frequency = _metadata_frequency(info or {})
+    # A missing frequency can still represent daily data, including weekends.
+    tailored_limit = FREQUENCY_LIMITS[frequency or "D"]
 
     if info:
         summary["title"] = info.get("title", series_id)
         summary["units"] = info.get("units") or ""
         summary["units_short"] = info.get("units_short") or ""
 
-        # Parse frequency from info (FRED uses codes like 'Monthly', 'Quarterly', etc.)
-        freq_str = str(info.get("frequency") or "").lower()
-        if "quarterly" in freq_str:
-            summary["frequency"] = "Q"
-            tailored_limit = 4 * 11
-        elif "annual" in freq_str:
-            summary["frequency"] = "A"
-            tailored_limit = 15
-        elif "daily" in freq_str:
-            summary["frequency"] = "D"
-            tailored_limit = 260 * 11  # ~2860
-        elif "weekly" in freq_str:
-            summary["frequency"] = "W"
-            tailored_limit = 52 * 11  # ~572
-        else:
-            summary["frequency"] = "M"
-            tailored_limit = 12 * 11  # 132
+        adjustment_codes = {
+            "sa": "SA", "seasonally adjusted": "SA",
+            "saar": "SAAR", "seasonally adjusted annual rate": "SAAR",
+            "nsa": "", "not seasonally adjusted": "",
+        }
+        for field in ("seasonal_adjustment_short", "seasonal_adjustment"):
+            adjustment = str(info.get(field) or "").strip().casefold()
+            if adjustment in adjustment_codes:
+                summary["seasonal_adj"] = adjustment_codes[adjustment]
+                break
 
-        # Seasonal adjustment status
-        sa_str = (
-            info.get("seasonal_adjustment_short")
-            or info.get("seasonal_adjustment")
-            or ""
-        )
-        if isinstance(sa_str, str) and sa_str.strip().casefold() in {"sa", "seasonally adjusted"}:
-            summary["seasonal_adj"] = "SA"
+    if frequency:
+        summary["frequency"] = frequency
 
     # Now fetch observations with optimized limit
     obs_list = get_series_observations(series_id, api_key, limit=tailored_limit)
@@ -423,9 +454,8 @@ def get_series_summary(series_id: str, api_key: str) -> Dict[str, Any]:
         if not obs_list:
             return summary
         # Detect frequency from observations if not determined from metadata
-        detected_freq = detect_frequency(obs_list)
-        if summary["frequency"] == "M":  # Use detected if metadata wasn't definitive
-            summary["frequency"] = detected_freq
+        if frequency is None:
+            summary["frequency"] = detect_frequency(obs_list)
 
         # Get current value and date (Obs List is desc, newest first)
         current_obs = obs_list[0]
@@ -449,26 +479,13 @@ def get_series_summary(series_id: str, api_key: str) -> Dict[str, Any]:
             except (ValueError, TypeError) as e:
                 logging.debug(f"Could not parse previous value for {series_id}: {e}")
 
-        # Pre-parse dates to enable fast binary search using bisect.
-        # We parse the descending obs_list in reverse order to get an ascending list of dates.
-        parsed_dates_asc = []
-        valid_obs_asc = []
-        for obs in reversed(obs_list):
-            try:
-                d = datetime.strptime(obs["date"], "%Y-%m-%d")
-                parsed_dates_asc.append(d)
-                valid_obs_asc.append(obs)
-            except ValueError:
-                continue
+        valid_obs_asc = obs_list[::-1]
+        parsed_dates_asc = [datetime.strptime(obs["date"], "%Y-%m-%d") for obs in valid_obs_asc]
+        tolerance = REFERENCE_TOLERANCE_DAYS.get(summary["frequency"], 44)
 
-        # Find the nearest reference within 45 days; ties prefer the earlier date.
-        # to avoid linear scans and redundant strptime parsing.
+        # Ties prefer the earlier date. Missing values retain their own period.
         def find_closest_reference(target_date):
-            if not parsed_dates_asc:
-                return None
-            import bisect
-            # bisect_left locates the insertion point to maintain sorted order
-            idx = bisect.bisect_left(parsed_dates_asc, target_date)
+            idx = bisect_left(parsed_dates_asc, target_date)
             candidates = []
             if idx < len(parsed_dates_asc):
                 candidates.append((abs((parsed_dates_asc[idx] - target_date).days), idx))
@@ -478,15 +495,13 @@ def get_series_summary(series_id: str, api_key: str) -> Dict[str, Any]:
                 return None
             # Find candidate with minimal absolute difference in days
             min_diff, best_idx = min(candidates)
-            if min_diff < 45:
+            if min_diff <= tolerance:
                 return valid_obs_asc[best_idx]
             return None
 
         # 1 Year Ago
-        current_date_obj = datetime.strptime(current_obs["date"], "%Y-%m-%d")
-        # Clamp Feb 29 to Feb 28 in a non-leap reference year.
-        year_1y = current_date_obj.year - 1
-        target_1y = current_date_obj.replace(year=year_1y, day=min(current_date_obj.day, monthrange(year_1y, current_date_obj.month)[1]))
+        current_date_obj = parsed_dates_asc[-1]
+        target_1y = current_date_obj - relativedelta(years=1)
         obs_1y = find_closest_reference(target_1y)
         if obs_1y and summary["current"] != "N/A":
             try:
@@ -498,8 +513,7 @@ def get_series_summary(series_id: str, api_key: str) -> Dict[str, Any]:
                 logging.debug(f"Could not parse 1Y ago value for {series_id}: {e}")
 
         # 5 Year Ago
-        year_5y = current_date_obj.year - 5
-        target_5y = current_date_obj.replace(year=year_5y, day=min(current_date_obj.day, monthrange(year_5y, current_date_obj.month)[1]))
+        target_5y = current_date_obj - relativedelta(years=5)
         obs_5y = find_closest_reference(target_5y)
         if obs_5y and summary["current"] != "N/A":
             try:
@@ -517,6 +531,7 @@ def get_series_summary(series_id: str, api_key: str) -> Dict[str, Any]:
             short_months=12,
             long_months=24,
             z_lookback_years=10,
+            dates_asc=parsed_dates_asc,
         )
         # Use the same calendar-year reference for both absolute and percentage changes.
         # Observation counts are not reliable when a series has gaps or irregular dates.

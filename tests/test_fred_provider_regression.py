@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import MagicMock, patch
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import requests
 
@@ -266,6 +266,8 @@ class TestFredSeasonalAdjustment(unittest.TestCase):
     def test_seasonal_adjustment_metadata(self, mock_info, mock_observations):
         for metadata, expected in (
             ({"seasonal_adjustment_short": "SA"}, "SA"),
+            ({"seasonal_adjustment_short": " saar "}, "SAAR"),
+            ({"seasonal_adjustment": "Seasonally Adjusted Annual Rate"}, "SAAR"),
             ({"seasonal_adjustment": "Seasonally Adjusted"}, "SA"),
             ({"seasonal_adjustment": "Not Seasonally Adjusted"}, ""),
             ({"seasonal_adjustment_short": "NSA"}, ""),
@@ -294,6 +296,39 @@ class TestFredCalendarYearComparison(unittest.TestCase):
             {"date": "2024-01-01", "value": "100"},
         ]
         self.assertIsNone(get_series_summary("TEST", "fake_key")["yoy_pct"])
+
+    @patch("stockstui.data_providers.fred_provider.get_series_info", return_value={"frequency_short": "M"})
+    @patch("stockstui.data_providers.fred_provider.get_series_observations")
+    def test_sparse_monthly_data_keep_their_calendar_windows(self, mock_observations, mock_info):
+        mock_observations.return_value = [
+            {"date": "2025-06-01", "value": "120"},
+            {"date": "2025-04-01", "value": "100"},
+            {"date": "2024-07-01", "value": "80"},
+            {"date": "2024-05-01", "value": "60"},
+            {"date": "2023-06-01", "value": "200"},
+            {"date": "2015-05-01", "value": "999"},
+        ]
+        summary = get_series_summary("TEST", "fake_key")
+        self.assertEqual(summary["frequency"], "M")
+        self.assertEqual(summary["change_1y"], "N/A")
+        self.assertIsNone(summary["yoy_pct"])
+        self.assertEqual(summary["roll_12"], 100)
+        self.assertEqual(summary["roll_24"], 90)
+        self.assertEqual(summary["hist_max_10y"], 200)
+
+    @patch("stockstui.data_providers.fred_provider.get_series_info", return_value={"frequency_short": "D"})
+    @patch("stockstui.data_providers.fred_provider.get_series_observations")
+    def test_daily_calendar_window_includes_weekends_and_leap_day(self, mock_observations, mock_info):
+        latest = date(2025, 1, 1)
+        mock_observations.return_value = [
+            {"date": (latest - timedelta(days=offset)).isoformat(), "value": str(offset)}
+            for offset in range(367)
+        ]
+        summary = get_series_summary("TEST", "fake_key")
+        self.assertEqual(summary["change_1y"], -366)
+        self.assertEqual(summary["yoy_pct"], -100)
+        self.assertEqual(summary["roll_12"], 182.5)
+        self.assertIsNone(summary["roll_24"])
 
 
 class TestFredCacheCapacity(unittest.TestCase):
