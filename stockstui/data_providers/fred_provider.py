@@ -25,6 +25,16 @@ def clear_cache(series=None):
             _cache_versions.pop(("info", key), None)
 
 CACHE_DURATION_SECONDS = 300  # 5 minutes
+CACHE_MAX_ENTRIES = 128
+CACHE_MAX_REQUEST_KEYS = 256
+
+
+def _bounded_store(cache, key, value, capacity):
+    # Called under the cache lock; evict oldest publications first.
+    cache.pop(key, None)
+    cache[key] = value
+    while len(cache) > capacity:
+        cache.pop(next(iter(cache)))
 
 # ASSUMPTION: 3000 observations covers 10+ years of daily data (~2520 trading days)
 # and plenty for weekly (520), monthly (120), or quarterly (40).
@@ -77,7 +87,7 @@ def get_series_observations(series_id: str, api_key: str, limit: int = OBSERVATI
             return fallback
     with _cache_lock:
         token = object()
-        _cache_versions["observations", series_id] = token
+        _bounded_store(_cache_versions, ("observations", series_id), token, CACHE_MAX_REQUEST_KEYS)
     try:
         params: dict[str, Any] = dict(series_id=series_id, api_key=api_key, file_type="json", sort_order="desc", limit=limit)
         response = requests.get(f"{BASE_URL}/series/observations", params=params, timeout=10)
@@ -88,7 +98,8 @@ def get_series_observations(series_id: str, api_key: str, limit: int = OBSERVATI
         rows = _observations(data.get("observations"))[:limit]
         with _cache_lock:
             if _cache_versions.get(("observations", series_id)) is token:
-                _series_cache[series_id] = (now, deepcopy(rows))
+                _cache_versions.pop(("observations", series_id), None)
+                _bounded_store(_series_cache, series_id, (now, deepcopy(rows)), CACHE_MAX_ENTRIES)
         return rows
     except (requests.exceptions.RequestException, ValueError, TypeError, RecursionError):
         logging.error("Could not retrieve FRED observations for %s", series_id)
@@ -279,7 +290,7 @@ def get_series_info(series_id: str, api_key: str) -> Optional[Dict[str, Any]]:
 
     with _cache_lock:
         token = object()
-        _cache_versions["info", series_id] = token
+        _bounded_store(_cache_versions, ("info", series_id), token, CACHE_MAX_REQUEST_KEYS)
     try:
         url = f"{BASE_URL}/series"
         params: dict[str, Any] = {
@@ -295,7 +306,8 @@ def get_series_info(series_id: str, api_key: str) -> Optional[Dict[str, Any]]:
         if isinstance(series_list, list) and series_list and isinstance(series_list[0], dict):
             with _cache_lock:
                 if _cache_versions.get(("info", series_id)) is token:
-                    _info_cache[series_id] = deepcopy(series_list[0])
+                    _cache_versions.pop(("info", series_id), None)
+                    _bounded_store(_info_cache, series_id, deepcopy(series_list[0]), CACHE_MAX_ENTRIES)
             return deepcopy(series_list[0])
         return None
     except (requests.exceptions.RequestException, ValueError, TypeError, RecursionError):
@@ -397,7 +409,7 @@ def get_series_summary(series_id: str, api_key: str) -> Dict[str, Any]:
             or info.get("seasonal_adjustment")
             or ""
         )
-        if "seasonally adjusted" in sa_str.lower():
+        if isinstance(sa_str, str) and sa_str.strip().casefold() in {"sa", "seasonally adjusted"}:
             summary["seasonal_adj"] = "SA"
 
     # Now fetch observations with optimized limit
@@ -506,6 +518,13 @@ def get_series_summary(series_id: str, api_key: str) -> Dict[str, Any]:
             long_months=24,
             z_lookback_years=10,
         )
+        # Use the same calendar-year reference for both absolute and percentage changes.
+        # Observation counts are not reliable when a series has gaps or irregular dates.
+        enhanced["yoy_pct"] = None
+        if obs_1y and summary["current"] != "N/A" and obs_1y["value"] != ".":
+            reference = float(obs_1y["value"])
+            if reference != 0:
+                enhanced["yoy_pct"] = (summary["current"] - reference) / abs(reference) * 100
         summary.update(enhanced)
 
         for key, value in summary.items():

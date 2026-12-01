@@ -14,5 +14,12 @@ class TestCurrencyFormatting(unittest.TestCase):
     def test_default_fallback(self):
         """Test fallback when currency is None or unknown."""
         self.assertEqual(get_currency_symbol(None), "$")
-        self.assertEqual(get_currency_symbol("XYZ"), "$")
+        self.assertEqual(get_currency_symbol("XYZ"), "XYZ ")
         self.assertEqual(get_currency_symbol(""), "$")
+
+    def test_unlisted_currencies_and_pence(self):
+        self.assertEqual(get_currency_symbol("SEK"), "SEK ")
+        self.assertEqual(get_currency_symbol("NOK"), "NOK ")
+        self.assertEqual(get_currency_symbol("GBp"), "GBp")
+        self.assertEqual(get_currency_symbol("GBX"), "GBp")
+        self.assertEqual(get_currency_symbol("GBP"), "£")

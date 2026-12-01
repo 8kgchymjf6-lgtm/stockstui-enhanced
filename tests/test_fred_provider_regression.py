@@ -258,3 +258,53 @@ class TestGetSeriesObservationsCacheFallbackRegression(unittest.TestCase):
         # Cache should now hold the fresh data
         _, cached = fred_provider._series_cache["CACHE_UPDATE_SERIES"]
         self.assertEqual(cached, fresh_data)
+
+
+class TestFredSeasonalAdjustment(unittest.TestCase):
+    @patch("stockstui.data_providers.fred_provider.get_series_observations", return_value=[])
+    @patch("stockstui.data_providers.fred_provider.get_series_info")
+    def test_seasonal_adjustment_metadata(self, mock_info, mock_observations):
+        for metadata, expected in (
+            ({"seasonal_adjustment_short": "SA"}, "SA"),
+            ({"seasonal_adjustment": "Seasonally Adjusted"}, "SA"),
+            ({"seasonal_adjustment": "Not Seasonally Adjusted"}, ""),
+            ({"seasonal_adjustment_short": "NSA"}, ""),
+            ({"seasonal_adjustment_short": 123}, ""),
+        ):
+            with self.subTest(metadata=metadata):
+                mock_info.return_value = metadata
+                self.assertEqual(get_series_summary("TEST", "fake_key")["seasonal_adj"], expected)
+
+
+class TestFredCalendarYearComparison(unittest.TestCase):
+    @patch("stockstui.data_providers.fred_provider.get_series_info", return_value={"frequency": "Monthly"})
+    @patch("stockstui.data_providers.fred_provider.get_series_observations")
+    def test_sparse_series_uses_calendar_year(self, mock_observations, mock_info):
+        for reference, expected in (("100", 20.0), ("0", None), (".", None)):
+            with self.subTest(reference=reference):
+                mock_observations.return_value = [
+                    {"date": "2025-06-01", "value": "120"},
+                    {"date": "2025-05-01", "value": "115"},
+                    {"date": "2024-06-01", "value": reference},
+                ]
+                summary = get_series_summary("TEST", "fake_key")
+                self.assertEqual(summary["yoy_pct"], expected)
+        mock_observations.return_value = [
+            {"date": "2025-06-01", "value": "120"},
+            {"date": "2024-01-01", "value": "100"},
+        ]
+        self.assertIsNone(get_series_summary("TEST", "fake_key")["yoy_pct"])
+
+
+class TestFredCacheCapacity(unittest.TestCase):
+    def test_cache_capacity(self):
+        fred_provider.clear_cache()
+        self.addCleanup(fred_provider.clear_cache)
+        with patch.object(fred_provider, "CACHE_MAX_ENTRIES", 2), patch.object(fred_provider.requests, "get") as request:
+            request.return_value.json.return_value = {"observations": [{"date": "2025-01-01", "value": "1"}], "seriess": [{"title": "Test"}]}
+            for key in ("A", "B", "C"):
+                self.assertIsNotNone(fred_provider.get_series_observations(key, "key", limit=1))
+                self.assertIsNotNone(fred_provider.get_series_info(key, "key"))
+            self.assertEqual(list(fred_provider._series_cache), ["B", "C"])
+            self.assertEqual(list(fred_provider._info_cache), ["B", "C"])
+            self.assertFalse(fred_provider._cache_versions)

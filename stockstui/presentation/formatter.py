@@ -45,10 +45,14 @@ def format_market_cap(value):
 
 
 def get_currency_symbol(currency_code: str | None) -> str:
-    """Resolves standard currency codes to their local symbols, default to $."""
+    """Resolve known currency symbols without mislabeling other currencies as USD."""
     if not isinstance(currency_code, str) or not currency_code:
         return "$"
-    return CURRENCY_SYMBOLS.get(currency_code.upper(), "$")
+    # Yahoo Finance uses GBp/GBX for pence, distinct from GBP pounds.
+    if currency_code == "GBp" or currency_code.upper() == "GBX":
+        return "GBp"
+    code = currency_code.strip().upper()
+    return CURRENCY_SYMBOLS.get(code, code + " " if code else "$")
 
 
 def format_price_data_for_table(

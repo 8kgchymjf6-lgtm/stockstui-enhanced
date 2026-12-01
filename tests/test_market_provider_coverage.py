@@ -816,5 +816,17 @@ class TestMarketProviderCoverage(unittest.TestCase):
         fast_mock.assert_not_called()
 
 
+    def test_news_cache_capacity(self):
+        market_provider.clear_news_cache()
+        self.addCleanup(market_provider.clear_news_cache)
+        ticker = MagicMock()
+        ticker.news = [{"content": {"title": "News", "pubDate": "2026-08-03T12:00:00Z"}}]
+        with patch.object(market_provider, "NEWS_CACHE_MAX_ENTRIES", 2), patch.object(market_provider, "get_ticker_info", return_value={"currency": "USD"}), patch.object(market_provider.yf, "Ticker", return_value=ticker):
+            for key in ("A", "B", "C"):
+                self.assertEqual(len(market_provider.get_news_data(key)), 1)
+        self.assertEqual(list(market_provider._news_cache), ["B", "C"])
+        self.assertFalse(market_provider._news_versions)
+
+
 if __name__ == "__main__":
     unittest.main()

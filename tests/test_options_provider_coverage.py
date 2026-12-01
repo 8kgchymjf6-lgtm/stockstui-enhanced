@@ -327,5 +327,30 @@ class TestOptionsProvider(unittest.TestCase):
         log_error.assert_called_once()
 
 
+    def test_expiry_uses_exchange_timezone(self):
+        frame = pd.DataFrame({"strike": [100.0], "impliedVolatility": [0.2]})
+        real_datetime = datetime.datetime
+        for date, hour in (("2027-01-15", 20), ("2027-07-16", 19)):
+            with self.subTest(date=date), patch.object(options_provider.datetime, "datetime", wraps=real_datetime) as clock, patch.object(options_provider.black_scholes, "calculate_greeks", return_value={"delta": 0.5}) as calc:
+                clock.now.return_value = real_datetime.fromisoformat(date).replace(hour=hour, tzinfo=datetime.timezone.utc)
+                options_provider._calculate_greeks_for_chain(frame, 100.0, date, "c")
+                self.assertAlmostEqual(calc.call_args.kwargs["T"], 1 / (24 * 365))
+
+
+    def test_cache_capacity_and_superseded_requests(self):
+        cache = options_provider._options_cache
+        with patch.object(options_provider, "OPTIONS_CACHE_MAX_ENTRIES", 2), patch.object(options_provider, "OPTIONS_MAX_PENDING_KEYS", 2):
+            for key in ("A", "B", "C"):
+                _, token = options_provider._begin_request(cache, key, False)
+                options_provider._publish(cache, key, token, key)
+            self.assertEqual(list(cache), ["B", "C"])
+            _, old = options_provider._begin_request(cache, "D", False)
+            options_provider._begin_request(cache, "E", False)
+            options_provider._begin_request(cache, "F", False)
+            options_provider._publish(cache, "D", old, "obsolete")
+            self.assertNotIn("D", cache)
+            self.assertLessEqual(len(options_provider._cache_versions), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
