@@ -93,8 +93,10 @@ Rollback should use the retained compatible wheel and data backup.
 2. Test the final source and record successful CI for the exact release commit.
 3. Build and verify the wheel, its packaged resources, dependencies and checksum.
    Keep the previous working artifact and configuration backups.
-4. Create an annotated tag on the tested commit, push it, and publish a GitHub
-   release with the verified wheel and `SHA256SUMS.txt`.
+4. Create and push an annotated tag on the tested commit. Create a GitHub
+   release draft, attach the verified wheel and `SHA256SUMS.txt`, and review the
+   draft before publishing. Release immutability locks the tag and assets when
+   the draft is published.
 5. Download the public artifact back and verify its bytes and checksum. Confirm
    the title, highlights, changelog link and version identify the same release.
 

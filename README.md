@@ -124,11 +124,12 @@ The package version and `stockstui --version` are `1.0.5`. This installs the
 enhanced fork explicitly from its release tag.
 
 To install without Git, download `stockstui-1.0.5-py3-none-any.whl` from the
-[release assets](https://github.com/8kgchymjf6-lgtm/stockstui-enhanced/releases/tag/v1.0.5-enhanced),
-then run this from the directory containing the downloaded file:
+[release assets](https://github.com/8kgchymjf6-lgtm/stockstui-enhanced/releases/tag/v1.0.5-enhanced)
+along with the accompanying `SHA256SUMS.txt`. Check the wheel before installing from
+the directory containing both files:
 
 ```bash
-pipx install ./stockstui-1.0.5-py3-none-any.whl
+shasum -a 256 -c SHA256SUMS.txt && pipx install ./stockstui-1.0.5-py3-none-any.whl
 ```
 
 To replace an existing stocksTUI installation with this release:
