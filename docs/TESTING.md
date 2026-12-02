@@ -69,6 +69,8 @@ RUN_LIVE_TESTS=1 ./run_tests.sh
 This makes real provider requests and depends on network access, provider uptime
 and rate limits. A live failure needs investigation; it is not automatically a
 local application defect. Normal tests use synthetic data and mocked providers.
+GitHub Actions runs the normal suite in a Linux network namespace without
+external connectivity.
 
 ## Verified release baseline
 
