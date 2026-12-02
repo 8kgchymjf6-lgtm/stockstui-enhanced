@@ -3344,11 +3344,11 @@ def run_cli_output(args: argparse.Namespace):
         if ordered_tickers:
             console.print()  # Spacer
         fred_settings = config.settings.get("fred_settings", {})
-        api_key = fred_settings.get("api_key")
+        api_key = fred_provider.resolve_api_key(fred_settings)
 
         if not api_key:
             console.print(
-                "[bold red]Error:[/] FRED API key is missing. Configure it in the TUI or config file."
+                "[bold red]Error:[/] Set STOCKSTUI_FRED_API_KEY or configure a key in FRED Settings."
             )
         else:
             series_list = fred_settings.get("series_list", [])

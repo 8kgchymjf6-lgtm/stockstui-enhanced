@@ -4,6 +4,7 @@ from contextlib import ExitStack
 from datetime import datetime as RealDateTime
 import io
 import math
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -75,6 +76,7 @@ class TestSimpleDisplay(unittest.TestCase):
         )
         output = io.StringIO()
         with (
+            patch.dict(os.environ, {"STOCKSTUI_FRED_API_KEY": "process-key"}),
             patch("stockstui.main.ConfigManager", return_value=app_config),
             patch(
                 "stockstui.main.Console", return_value=Console(file=output, width=120)
@@ -82,10 +84,12 @@ class TestSimpleDisplay(unittest.TestCase):
             patch(
                 "stockstui.main.fred_provider.get_series_summary",
                 return_value={"id": "TEST", "current": 10},
-            ),
+            ) as get_summary,
         ):
             run_cli_output(create_arg_parser().parse_args(["-o", "fred"]))
+        get_summary.assert_called_once_with("TEST", "process-key")
         self.assertIn("Series [/broken]", output.getvalue())
+        self.assertNotIn("process-key", output.getvalue())
 
     def test_cli_derived_overflow_is_unavailable(self):
         app_config = SimpleNamespace(

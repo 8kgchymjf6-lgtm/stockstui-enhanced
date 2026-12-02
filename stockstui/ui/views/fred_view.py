@@ -180,7 +180,7 @@ class FredView(Vertical):
         if self._load_worker is not None:
             self._load_worker.cancel()
         settings = self.app.config.settings.get("fred_settings", {})
-        api_key = settings.get("api_key")
+        api_key = fred_provider.resolve_api_key(settings)
         series = tuple(settings.get("series_list", []))
         if not api_key:
             self._show_error()

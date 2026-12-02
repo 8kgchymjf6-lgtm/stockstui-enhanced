@@ -4,10 +4,23 @@ from bisect import bisect_left, bisect_right
 from copy import deepcopy
 from threading import RLock
 import logging
+import os
 import numpy as np
 from datetime import datetime, timezone
 from dateutil.relativedelta import relativedelta
-from typing import Optional, Dict, List, Any
+from typing import Optional, Dict, List, Any, Mapping
+
+
+def environment_api_key() -> str:
+    """Read the process credential without storing it in application settings."""
+    return os.environ.get("STOCKSTUI_FRED_API_KEY", "").strip()
+
+
+def resolve_api_key(settings: Mapping[str, Any]) -> str:
+    """Prefer the environment and retain compatibility with saved keys."""
+    saved_key = settings.get("api_key")
+    return environment_api_key() or (saved_key if isinstance(saved_key, str) else "")
+
 
 BASE_URL = "https://api.stlouisfed.org/fred"
 _series_cache: Dict[str, Any] = {}
