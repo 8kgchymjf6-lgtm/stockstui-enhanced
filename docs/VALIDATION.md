@@ -12,7 +12,12 @@ The tagged source commit is `cce9c09e846ad076e92f75b0d1bb3ae9222ae182`.
 - A separate Apple Silicon macOS/Python 3.14.10 audit installed the released
   wheel in an isolated environment and verified `--version`, `--help`, and
   `--man`. The tagged source suite reported 936 tests, including two skipped
-  live tests, and 92.23% coverage. Windows and WSL were outside that audit.
+  live tests, and 92.23% coverage.
+- On 2026-12-02, a separate [Windows Server 2025 / Ubuntu WSL2 smoke test](https://github.com/8kgchymjf6-lgtm/stockstui-enhanced/actions/runs/46850245216)
+  verified the published wheel's SHA-256 checksum, installed it in an isolated
+  Python 3.14 environment, ran `pip check`, and verified that `--version`,
+  `--help`, and `--man` worked. This check covers the wheel installation and
+  basic CLI on WSL2.
 - All 55 packaged application files matched their tagged source byte for byte.
   The downloaded wheel matched GitHub's digest and the published SHA-256 file.
 

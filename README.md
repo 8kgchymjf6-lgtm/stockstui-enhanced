@@ -86,7 +86,8 @@ A fast, minimalist terminal app for checking stock prices, crypto, news, and his
 
     *   **Linux** — Release CI covers Python 3.10–3.14.
     *   **macOS** — Use a modern terminal; not covered by this release’s CI.
-    *   **Windows** — Use Windows Terminal with WSL2; not covered by this release’s CI.
+    *   **Windows** — Use Windows Terminal with WSL2. The 1.0.5 wheel passed an
+        [installation and CLI smoke test on WSL2](docs/VALIDATION.md#version-105).
 
 ---
 

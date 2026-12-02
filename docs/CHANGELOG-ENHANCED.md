@@ -8,6 +8,16 @@ The original upstream project history remains available in the repository's
 
 ---
 
+# Unreleased (planned v1.0.6-enhanced)
+
+- Read the FRED API key from `STOCKSTUI_FRED_API_KEY` in the terminal UI and
+  CLI, so the key can stay out of `settings.json`. Existing saved keys keep
+  working. After switching to the environment variable, use **Remove saved key**
+  in FRED Settings to clear the old copy from active settings and keep your
+  series. [FRED settings guide](../README.md#-fred-api-key)
+
+---
+
 # v1.0.5-enhanced
 
 Base release: stocksTUI v0.1.0-b14. Previous enhanced release: v1.0.4-enhanced.
