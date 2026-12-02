@@ -1,6 +1,6 @@
 # Testing — stocksTUI Enhanced
 
-Updated: 2026-10-18. Release baseline: **v1.0.4-enhanced / package 1.0.4**.
+Release baseline: **v1.0.5-enhanced / package 1.0.5**.
 
 ## Prepare a development environment
 
@@ -74,15 +74,16 @@ external connectivity.
 
 ## Verified release baseline
 
-- Local Linux/Python 3.14: **924 tests, 922 passed, 2 optional live checks skipped**.
-- Combined statement/branch coverage: **92.31%**; `stockstui/main.py`: **84.48%**.
-- **118 regression tests** passed against the installed 1.0.4 production package.
-- [Release CI](https://github.com/8kgchymjf6-lgtm/stockstui-enhanced/actions/runs/39138313029)
-  passed on **Python 3.10, 3.11, 3.12, 3.13 and 3.14**. Each job ran the complete
-  924-test suite with the two expected skips and enforced the coverage threshold,
-  full-package mypy and critical Ruff checks.
+- [Release CI](https://github.com/8kgchymjf6-lgtm/stockstui-enhanced/actions/runs/46640262186)
+  passed on Linux with Python 3.10–3.14. The pinned Linux/Python 3.14 job
+  reported **936 tests**, including two skipped opt-in live tests, and **92.28%**
+  combined statement and branch coverage. The dependency audit passed.
+- A separate Apple Silicon macOS run verified the published wheel's basic CLI
+  commands and tested the tagged source on Python 3.14.10.
+- A separate WSL2 smoke test verified the published wheel's checksum,
+  installation and basic CLI commands.
 
-These numbers describe the release baseline, not every future commit or
-platform. Tests and coverage do not establish that a program has no defects.
-See [VALIDATION.md](VALIDATION.md) for release provenance and limitations, and
-[STABILITY.md](STABILITY.md) for the detailed audit history.
+See [VALIDATION.md](VALIDATION.md#version-105) for release provenance, exact
+environments and what the platform checks covered. Earlier release results
+are recorded in the same document. See [STABILITY.md](STABILITY.md) for the
+detailed audit history.
