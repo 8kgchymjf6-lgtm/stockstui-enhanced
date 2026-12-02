@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from stockstui.main import StocksTUI
 
+from stockstui.data_providers import fred_provider
 from stockstui.ui.config_errors import config_errors
 from textual.containers import Vertical, Horizontal, ScrollableContainer
 from textual.widgets import Button, DataTable, Input, Label, Switch
@@ -75,7 +76,17 @@ class FredConfigView(ScrollableContainer):
     def repopulate_settings(self):
         """Populate generic settings."""
         settings = self.app.config.settings.get("fred_settings", {})
-        self.query_one("#fred-api-key-input", Input).value = settings.get("api_key", "")
+        saved_key = settings.get("api_key", "")
+        from_environment = bool(fred_provider.environment_api_key())
+        field = self.query_one("#fred-api-key-input", Input)
+        field.value = "" if from_environment else saved_key
+        field.disabled = from_environment
+        field.placeholder = (
+            "STOCKSTUI_FRED_API_KEY is set" if from_environment else "Enter FRED API Key"
+        )
+        button = self.query_one("#save-fred-api-key", Button)
+        button.label = "Remove saved key" if from_environment else "Save"
+        button.disabled = from_environment and not saved_key
         hidden_tabs = self.app.config.get_setting("hidden_tabs", [])
         self.query_one("#fred-visibility-switch", Switch).value = "fred" not in hidden_tabs
 
@@ -88,7 +99,7 @@ class FredConfigView(ScrollableContainer):
         series_list = settings.get("series_list", [])
         aliases = settings.get("series_aliases", {})
         cached_descriptions = settings.get("series_descriptions", {})
-        api_key = settings.get("api_key", "")
+        api_key = fred_provider.resolve_api_key(settings)
 
         muted_color = self.app.theme_variables.get("text-muted", "dim")
 
@@ -119,13 +130,10 @@ class FredConfigView(ScrollableContainer):
     @config_errors
     def _fetch_descriptions(self, series_list: list, api_key: str):
         """Fetch descriptions for series from FRED API and cache them directly."""
-        from stockstui.data_providers import fred_provider
-
         logging.info(f"FRED: Fetching descriptions for {series_list}")
         descriptions = {}
         for series_id in series_list:
             info = fred_provider.get_series_info(series_id, api_key)
-            logging.info(f"FRED: Got info for {series_id}: {info}")
             if info:
                 descriptions[series_id] = info.get("title", series_id)
             else:
@@ -205,12 +213,21 @@ class FredConfigView(ScrollableContainer):
     @on(Button.Pressed, "#save-fred-api-key")
     @config_errors
     def on_save_api_key(self):
-        """Saves the API Key."""
+        """Save a legacy key or explicitly remove it when an environment key is set."""
         if getattr(self, "_loading", False):
             return
-        key = self.query_one("#fred-api-key-input", Input).value.strip()
-        fred_settings = self.app.config.settings.get("fred_settings", {})
-        fred_settings["api_key"] = key
+        fred_settings = self.app.config.settings.get("fred_settings", {}).copy()
+        if fred_provider.environment_api_key():
+            if not fred_settings.get("api_key"):
+                return
+            fred_settings.pop("api_key")
+            self.app.config.settings["fred_settings"] = fred_settings
+            self.app.config.save_settings()
+            self.repopulate_settings()
+            self.app.notify("Saved FRED key removed. Using STOCKSTUI_FRED_API_KEY.")
+            return
+
+        fred_settings["api_key"] = self.query_one("#fred-api-key-input", Input).value.strip()
 
         if "series_list" not in fred_settings:
             fred_settings["series_list"] = ["GDP", "CPIAUCSL", "UNRATE"]

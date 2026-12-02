@@ -1,3 +1,4 @@
+import os
 import unittest
 from types import SimpleNamespace
 from textual.app import App
@@ -5,6 +6,7 @@ from textual.widgets import DataTable, Input, Button, Switch
 from textual.dom import NoMatches
 from unittest.mock import MagicMock, AsyncMock, PropertyMock, patch
 
+from stockstui.data_providers import fred_provider
 from stockstui.ui.views.config_views.fred_config_view import FredConfigView
 from stockstui.ui.modals import AddFredSeriesModal
 
@@ -35,6 +37,9 @@ class FredConfigTestApp(App):
 
 class TestFredConfigView(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        env_patch = patch.dict(os.environ, {"STOCKSTUI_FRED_API_KEY": ""})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
         # Save the real function before replacing it with a mock for mount tests.
         self.real_fetch_descriptions = FredConfigView._fetch_descriptions.__wrapped__
         self.patcher = patch(
@@ -76,6 +81,34 @@ class TestFredConfigView(unittest.IsolatedAsyncioTestCase):
             settings = app.config.settings["fred_settings"]
             self.assertEqual(settings["api_key"], "new_key")
             app.config.save_settings.assert_called()
+
+    async def test_environment_key_takes_precedence_and_can_replace_saved_key(self):
+        app = FredConfigTestApp()
+        with patch.dict(os.environ, {"STOCKSTUI_FRED_API_KEY": "  process-key  "}):
+            async with app.run_test(size=(120, 40)) as pilot:
+                self.mock_fetch.assert_called_once_with(["TEST1", "TEST2"], "process-key")
+                field = app.query_one("#fred-api-key-input", Input)
+                button = app.query_one("#save-fred-api-key", Button)
+                self.assertTrue(field.disabled)
+                self.assertEqual(field.value, "")
+                self.assertEqual(str(button.label), "Remove saved key")
+                settings = app.config.settings["fred_settings"]
+                self.assertEqual(settings["api_key"], "fake_key")
+
+                button.press()
+                await pilot.pause()
+
+                settings = app.config.settings["fred_settings"]
+                self.assertNotIn("api_key", settings)
+                self.assertEqual(settings["series_list"], ["TEST1", "TEST2"])
+                self.assertEqual(fred_provider.resolve_api_key(settings), "process-key")
+                self.assertTrue(button.disabled)
+                app.config.save_settings.assert_called_once()
+
+    def test_blank_environment_key_uses_existing_settings(self):
+        with patch.dict(os.environ, {"STOCKSTUI_FRED_API_KEY": "  "}):
+            self.assertEqual(fred_provider.resolve_api_key({"api_key": "existing"}), "existing")
+            self.assertEqual(fred_provider.resolve_api_key({}), "")
 
     async def test_remove_series(self):
         """Test removing a series."""

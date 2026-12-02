@@ -174,7 +174,11 @@ FRED API KEY
     You can request a free API key at:
     https://fred.stlouisfed.org/docs/api/api_key.html
 
-    Once obtained, enter the key in the application under Configs > FRED Settings.
+    Set STOCKSTUI_FRED_API_KEY before launching stocksTUI to keep your key out
+    of settings.json. Both the terminal UI and CLI use this key. To remove an
+    old saved key, launch with the environment variable set and choose
+    Remove saved key under Configs > FRED Settings. Existing saved keys still
+    work when the environment variable is absent.
 
 PRICE COLUMNS
     When viewing price data for stocks or crypto, the following columns can be 

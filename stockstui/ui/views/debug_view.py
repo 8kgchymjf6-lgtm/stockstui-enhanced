@@ -1,3 +1,4 @@
+from stockstui.data_providers import fred_provider
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -84,7 +85,7 @@ class DebugView(Vertical):
                     dt.loading = True
 
                     fred_settings = self.app.config.settings.get("fred_settings", {})
-                    api_key = fred_settings.get("api_key", "")
+                    api_key = fred_provider.resolve_api_key(fred_settings)
                     self.app.run_fred_debug_test([series_id.strip().upper()], api_key)
                 else:
                     # User cancelled the modal, so re-enable buttons and restore initial state.

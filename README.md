@@ -204,9 +204,18 @@ stockstui -o stocks --tags tech
 
 To use the Economic Data (FRED) features, you must provide a free API key from the Federal Reserve Bank of St. Louis.
 
-1.  Create a free account and request an API key at [fred.stlouisfed.org](https://fred.stlouisfed.org/docs/api/api_key.html).
-2.  Once you have your key, enter it in the app under **Configs > FRED Settings**.
-3.  Click **Save** to enable FRED data fetching.
+1. [Request a FRED API key](https://fred.stlouisfed.org/docs/api/api_key.html).
+2. Set `STOCKSTUI_FRED_API_KEY` in the environment that launches stocksTUI. Use
+   your shell or secret manager to provide the value without putting it into
+   the command history. Both the TUI and `--output fred` use this key.
+3. If you previously saved a key in **Configs > FRED Settings**, launch with the
+   environment key and choose **Remove saved key** after confirming FRED works.
+   This removes the old key from active settings, while retaining your series.
+   Existing settings backups may still contain the old key.
+
+If the environment variable is absent, stocksTUI still accepts a key saved in
+**FRED Settings**. That option stores the key as plain text in settings.json.
+Environment-key support applies to source builds that include this change.
 
 ## ⌨️ Keybindings
 
