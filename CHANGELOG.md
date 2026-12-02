@@ -1,5 +1,5 @@
 > This file preserves the original upstream release history. For the enhanced
-> edition, see [CHANGELOG-ENHANCED.md](docs/CHANGELOG-ENHANCED.md), including version 1.0.4.
+> edition, see the [enhanced changelog](docs/CHANGELOG-ENHANCED.md).
 
 # Change Log
 

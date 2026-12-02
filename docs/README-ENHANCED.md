@@ -13,7 +13,7 @@ interface stability fixes. Upstream history, attribution and licensing are retai
 - Default branch: **main**.
 - License: [GNU GPL v3.0 or later](../LICENSE).
 
-## Changes since 1.0.3
+## Stability improvements in 1.0.4
 
 Atomic configuration and watchlist saves, protected recovery, synchronized quote
 and SQLite updates, stale-response protection, refresh retries, literal user
@@ -26,10 +26,9 @@ maintenance spans providers, configuration, persistence, views and tests.
 
 ## Validation
 
-Local Linux/Python 3.14 checks: **922 tests passed, 2 optional live checks skipped**,
-with **92.31% combined statement/branch coverage**. The complete release CI also
-passed on **Python 3.10–3.14**. Coverage is not a reliability percentage; full
-provenance and limits are recorded in [VALIDATION.md](VALIDATION.md).
+See the [1.0.5 release validation](VALIDATION.md#version-105) for test results,
+coverage, and the scope of each platform check. Earlier releases are documented
+in the same file.
 
 ## Documentation
 
